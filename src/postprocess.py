@@ -17,6 +17,7 @@ from multiprocessing import Pool
 
 import orjson
 from lxml import etree
+
 from src.tag_sanity import Part, sanitize_parts
 from utility.settings import settings
 from utility.utils import save_data_intermediate
@@ -419,7 +420,11 @@ def process_page(
         current_tag = None
         person_buf: list[tuple[str, dict, int]] = []
 
-        def flush_person(boundary_idx: int) -> None:
+        def flush_person(
+            boundary_idx: int,
+            sentence: list[dict] = sentence,
+            j: int = j,
+        ) -> None:
             nonlocal person_buf, entity, current_tag
             if not person_buf:
                 return
@@ -432,7 +437,8 @@ def process_page(
                 if len(following) >= 4:
                     break
             parts = []
-            for tagend, token, _idx in person_buf:
+            for person_part in person_buf:
+                tagend, token = person_part[0], person_part[1]
                 role = tagend if tagend in {"LN", "FN", "OC", "TL", "AN", "OT", "COM"} else "OT"
                 surface = token["token"]
                 if role == "FN" and (
@@ -463,13 +469,13 @@ def process_page(
                 tagend = tag[6:]
                 if tagstart.startswith("B-"):
                     flush_person(idx)
-                    if entity is not None and placeEntitylist is not None:
+                    if entity and placeEntitylist is not None:
                         placeEntitylist.append(entity)
                         entity = None
                     person_buf = [(tagend, token, idx)]
                 elif tagstart.startswith("I-"):
                     if not person_buf:
-                        if entity is not None and placeEntitylist is not None:
+                        if entity and placeEntitylist is not None:
                             placeEntitylist.append(entity)
                             entity = None
                         person_buf = []
@@ -487,7 +493,7 @@ def process_page(
                 tagstart = tag[:2]
                 tagend = tag[2:]
                 if tagstart.startswith("B-"):
-                    if entity is not None:
+                    if entity:
                         placeEntitylist.append(entity)
                     entity = initialize_found_place_entry()
                     add_info_to_place_entity(
@@ -495,7 +501,7 @@ def process_page(
                     )
                 elif tagstart.startswith("I-"):
                     if entity is None or current_tag != tagend:
-                        if entity is not None:
+                        if entity:
                             placeEntitylist.append(entity)
                         entity = initialize_found_place_entry()
                     add_info_to_place_entity(
@@ -505,7 +511,7 @@ def process_page(
                     logging.info("UNKNOWN TAG ENCOUNTERED: " + tag)
                 current_tag = tagend
         flush_person(len(sentence))
-        if entity is not None and placeEntitylist is not None:
+        if entity and placeEntitylist is not None:
             placeEntitylist.append(entity)
 
 

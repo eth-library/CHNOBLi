@@ -1,5 +1,5 @@
 from src.postprocess import initialize_found_entry, process_page
-from src.tag_sanity import Part, apply_to_name_fields, sanitize_parts
+from src.tag_sanity import Part, sanitize_parts
 
 
 def _names(parts):
@@ -35,26 +35,29 @@ def test_office_and_leading_article_leave_the_surname():
     ) == [("OC", "Pafteur"), ("LN", "Haller")]
 
 
-def test_estate_phrase_moves_to_address_and_von_stays():
+def test_estate_phrase_stays_in_lastname_and_von_stays():
     assert _names(
         sanitize_parts(
             [
                 Part("von", "LN"),
                 Part("Grassenried", "LN"),
                 Part("zu", "LN"),
-                Part("Carrouge", "LN"),
+                Part("Dohna", "LN"),
             ]
         )
     ) == [
         ("LN", "von"),
         ("LN", "Grassenried"),
-        ("AN", "zu"),
-        ("AN", "Carrouge"),
+        ("LN", "zu"),
+        ("LN", "Dohna"),
     ]
     assert _names(
         sanitize_parts([Part("von", "LN"), Part("Graffenried", "LN")])
     ) == [("LN", "von"), ("LN", "Graffenried")]
-    assert sanitize_parts([Part("zu", "LN"), Part("Kirchberg", "LN")]) is None
+    assert _names(sanitize_parts([Part("zu", "LN"), Part("Kirchberg", "LN")])) == [
+        ("LN", "zu"),
+        ("LN", "Kirchberg"),
+    ]
 
 
 def test_hyphenated_initials_genitive_s_and_glued_forenames():
@@ -128,8 +131,6 @@ def test_apply_to_aggregated_record():
         "titles": [],
         "address": [],
     }
-    # "de Thoune" stays: only a "zu" phrase is an estate.
-    assert apply_to_name_fields(record) is True
     assert record["lastname"] == "Koch de Thoune"
     assert record["firstname"] == []
     assert record["abbr_firstname"] == ["J.", "H.", "Sig."]

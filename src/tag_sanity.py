@@ -189,7 +189,15 @@ _GIVEN_BY_LENGTH = sorted(GIVEN_NAMES, key=len, reverse=True)
 
 @dataclass
 class Part:
-    """One token of a person span, plus the tag subtype it should be stored as."""
+    """One token in a tagged person span.
+
+    :param surface: The token text, kept in its original form unless a rule
+        explicitly rewrites it.
+    :param role: The tag subtype, such as ``"LN"`` for a last name or ``"FN"``
+        for a first name.
+    :param payload: Optional data carried through sanitization unchanged.
+    :Example: ``Part("Müller", "LN")`` represents a surname token.
+    """
 
     surface: str
     role: str
@@ -197,7 +205,15 @@ class Part:
 
 
 def normalize(token: str) -> str:
-    """Lowercase, fold accents, map long s, and strip punctuation."""
+    """Normalize a token for comparisons against the lookup tables.
+
+    Lowercases the text, maps long ``ſ`` to ``s``, folds accents, and removes
+    whitespace, punctuation, and other non-alphanumeric characters.
+
+    :param token: Text to normalize.
+    :return: The folded alphanumeric text.
+    :Example: ``normalize("  Mäder, ")`` -> ``"mader"``
+    """
     text = token.strip().lower().replace("ſ", "s")
     text = unicodedata.normalize("NFKD", text)
     text = "".join(ch for ch in text if not unicodedata.combining(ch))
@@ -205,17 +221,28 @@ def normalize(token: str) -> str:
 
 
 def _with_period(surface: str) -> str:
+    """Trim a token and ensure it ends with a period.
+
+    :param surface: Token text to format as an abbreviation.
+    :return: The trimmed text, ending in a period.
+    :Example: ``_with_period(" M ")`` -> ``"M."``
+    """
     surface = surface.strip()
     if surface.endswith("."):
         return surface
     return surface + "."
 
 
-def _is_legal(token: str) -> bool:
-    return normalize(token) in LEGAL_FORMS
-
-
 def _letter_run_is_legal(tokens: list[str]) -> bool:
+    """Check whether the first tokens form a legal form from single letters.
+
+    At most the first four tokens are considered; scanning stops at the first
+    token that does not normalize to one alphabetic character.
+
+    :param tokens: Tokens to inspect, typically following a person span.
+    :return: ``True`` when at least two consecutive letters form a legal form.
+    :Example: ``_letter_run_is_legal(["G", "m", "b", "H"])`` -> ``True``
+    """
     letters = []
     for token in tokens[:4]:
         folded = normalize(token)
@@ -227,12 +254,21 @@ def _letter_run_is_legal(tokens: list[str]) -> bool:
 
 
 def is_organisation(parts: list[Part], following: list[str]) -> bool:
-    """
-    A span is a company when it ends in a legal form, or the following
-    tokens (outside the span) are one.
+    """Determine whether a tagged span belongs to an organization.
+
+    A span is recognized if its final token is a legal form, its final
+    single-letter tokens spell one, or the tokens immediately following the
+    span begin with one.
+
+    :param parts: Tagged tokens inside the candidate span.
+    :param following: Tokens immediately after the span.
+    :return: ``True`` if a legal form is present at the span's end or just
+        after it.
+    :Example: ``is_organisation([Part("Beispiel", "LN")], ["GmbH"])``
+        -> ``True``
     """
     surfaces = [part.surface for part in parts]
-    if surfaces and _is_legal(surfaces[-1]):
+    if surfaces and (normalize(surfaces[-1]) in LEGAL_FORMS):
         return True
     tail = []
     for surface in reversed(surfaces):
@@ -244,14 +280,26 @@ def is_organisation(parts: list[Part], following: list[str]) -> bool:
     tail.reverse()
     if len(tail) >= 2 and "".join(tail) in LEGAL_FORMS:
         return True
-    if following and _is_legal(following[0]):
+    if following and (normalize(following[0]) in LEGAL_FORMS):
         return True
-    if _letter_run_is_legal(following):
-        return True
-    return False
+    return bool(_letter_run_is_legal(following))
 
 
 def _split_glued_given_name(surface: str) -> tuple[str, str] | None:
+    """Split a token made by joining two recognized given names.
+
+    The normalized token must not already be a known name. The first matching
+    split is chosen from known names ordered longest-first; both resulting
+    pieces must be at least four characters long.
+
+    This list is based on our own dataset and can be expanded at will.
+
+    :param surface: Candidate given-name token.
+    :return: The two original-text pieces, or ``None`` if no known split
+        applies.
+    :Example: ``_split_glued_given_name("Gottliebludwig")``
+        -> ``("Gottlieb", "ludwig")``
+    """
     folded = normalize(surface)
     if folded in GIVEN_NAMES or len(folded) < 8:
         return None
@@ -268,11 +316,21 @@ def _split_glued_given_name(surface: str) -> tuple[str, str] | None:
 
 
 def sanitize_parts(parts: list[Part], following: list[str] | None = None) -> list[Part] | None:
-    """
-    Rewrite one person span.
+    """Clean up the tokens and roles in one tagged person span.
 
-    :return: The kept tokens, or None when the span is a company or no
-        name token remains.
+    Moves recognized titles and offices out of name roles, converts known
+    occupation abbreviations and hyphenated initials, removes recognized
+    genitive ``S`` endings, and splits recognized glued given names. A span identified
+    as an organization (being followed by a ``"Sarl"`` or ``"GmbH"``) is
+    discarded.
+
+    :param parts: Tagged tokens inside the span.
+    :param following: Tokens immediately after the span, used to detect a
+        trailing company legal form. Defaults to an empty list.
+    :return: Rewritten tokens, or ``None`` if the span is an organization or
+        no last name, first name, or abbreviation remains.
+    :Example: ``sanitize_parts([Part("Herr", "LN"), Part("Müller", "LN")])``
+        -> ``[Part("Herr", "TL"), Part("Müller", "LN")]``
     """
     following = following or []
     if not parts:
@@ -297,21 +355,14 @@ def sanitize_parts(parts: list[Part], following: list[str] | None = None) -> lis
     index = 0
     while index < len(rewritten) - 1:
         particle = normalize(rewritten[index].surface)
-        if rewritten[index].role in _NAME_ROLES and particle in {"le", "la"}:
-            if rewritten[index + 1].role in {"TL", "OC"}:
-                del rewritten[index]
-                continue
+        if (
+            rewritten[index].role in _NAME_ROLES
+            and particle in {"le", "la"}
+            and rewritten[index + 1].role in {"TL", "OC"}
+        ):
+            del rewritten[index]
+            continue
         index += 1
-
-    lastname_indexes = [i for i, part in enumerate(rewritten) if part.role == "LN"]
-    zu_at = None
-    for position, part_index in enumerate(lastname_indexes):
-        if normalize(rewritten[part_index].surface) == "zu":
-            zu_at = position
-            break
-    if zu_at is not None:
-        for part_index in lastname_indexes[zu_at:]:
-            rewritten[part_index].role = "AN"
 
     expanded: list[Part] = []
     for part in rewritten:
@@ -346,50 +397,3 @@ def sanitize_parts(parts: list[Part], following: list[str] | None = None) -> lis
     if not any(part.role in _NAME_ROLES for part in expanded):
         return None
     return expanded
-
-
-def apply_to_name_fields(record: dict) -> bool:
-    """
-    Apply the span rules to an aggregated person record.
-
-    ``lastname`` is a string. ``firstname``, ``abbr_firstname``,
-    ``profession``, ``titles`` and ``address`` are lists. ``other`` is
-    left untouched.
-
-    :return: True when a name token remains and the record can be linked.
-    """
-    parts: list[Part] = []
-    for word in (record.get("lastname") or "").split():
-        parts.append(Part(word, "LN"))
-    for word in record.get("firstname") or []:
-        for piece in str(word).split():
-            parts.append(Part(piece, "FN"))
-    for word in record.get("abbr_firstname") or []:
-        parts.append(Part(str(word), "AB"))
-    for word in record.get("profession") or []:
-        parts.append(Part(str(word), "OC"))
-    for word in record.get("titles") or []:
-        parts.append(Part(str(word), "TL"))
-    for word in record.get("address") or []:
-        parts.append(Part(str(word), "AN"))
-
-    cleaned = sanitize_parts(parts)
-    buckets = {
-        "LN": [],
-        "FN": [],
-        "AB": [],
-        "OC": [],
-        "TL": [],
-        "AN": [],
-    }
-    if cleaned:
-        for part in cleaned:
-            if part.role in buckets and part.surface:
-                buckets[part.role].append(part.surface)
-    record["lastname"] = " ".join(buckets["LN"])
-    record["firstname"] = buckets["FN"]
-    record["abbr_firstname"] = buckets["AB"]
-    record["profession"] = buckets["OC"]
-    record["titles"] = buckets["TL"]
-    record["address"] = buckets["AN"]
-    return bool(buckets["LN"] or buckets["FN"] or buckets["AB"])
