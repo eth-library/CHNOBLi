@@ -2,6 +2,7 @@ import logging
 from unittest.mock import MagicMock, patch
 
 from lxml import etree
+
 from utility.split_year import (
     check_for_missing_pages,
     compare_pagenames,

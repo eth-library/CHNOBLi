@@ -1,9 +1,9 @@
-import json
-import sys
-import os
 import argparse
+import json
+import os
+import sys
+
 import requests
-import re
 
 # Path to the registry
 REGISTRY_PATH = os.path.join(os.path.dirname(__file__), "data_links.json")

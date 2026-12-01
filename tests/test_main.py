@@ -3,8 +3,9 @@ from multiprocessing import cpu_count
 from types import SimpleNamespace
 from unittest.mock import MagicMock, mock_open, patch
 
-import main
 import pytest
+
+import main
 
 
 def test_finish_data_executes_pipeline_for_finish_task_copilot():

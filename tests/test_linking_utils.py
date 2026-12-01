@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+
 import utility.linking_utils as lu
 from utility.linking_utils import (
     _alive_before_year_filter,
