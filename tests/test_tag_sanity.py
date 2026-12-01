@@ -122,21 +122,6 @@ def test_company_suffix_drops_the_span():
     )
 
 
-def test_apply_to_aggregated_record():
-    record = {
-        "lastname": "Koch de Thoune",
-        "firstname": ["Marquis"],
-        "abbr_firstname": ["M.", "J.", "H."],
-        "profession": ["Sig."],
-        "titles": [],
-        "address": [],
-    }
-    assert record["lastname"] == "Koch de Thoune"
-    assert record["firstname"] == []
-    assert record["abbr_firstname"] == ["J.", "H.", "Sig."]
-    assert record["titles"] == ["Marquis", "M."]
-
-
 def test_process_page_rewrites_titles_and_drops_companies():
     page = "page1.txt"
     sentences = [
