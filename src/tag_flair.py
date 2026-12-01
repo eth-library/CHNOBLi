@@ -1,5 +1,3 @@
-#! /usr/bin/python3
-
 """
 Includes functions to tag files using flairNLP.
 Version 31.08.2020: Updated to use new tagging system which uses 2 models at
@@ -18,6 +16,7 @@ from flair.models import MultitaskModel
 from flair.nn import Classifier
 from torch import device as torch_device
 from torch.cuda import is_available as cuda_is_available
+
 from utility.settings import settings
 
 
