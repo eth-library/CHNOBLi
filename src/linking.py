@@ -25,6 +25,7 @@ import numpy as np
 import orjson
 import requests
 from pymilvus import MilvusClient  # type: ignore
+
 from utility.linking_utils import (
     search_person_gnd,
     search_person_gnd_variantName,
@@ -210,6 +211,7 @@ def get_candidates(
     # only one is present.
     fnames = person["firstname"] or person["abbr_firstname"]
     has_both = bool(person["firstname"]) and bool(person["abbr_firstname"])
+    # has_both = bool(person["firstname"]) and bool(person["abbr_firstname"]) or len(person["lastname"])>1 or len(person["firstname"])>1  # performs slightly better (F1 +0.05) but slows it down significantly (2X)
 
     # The candidate queries, in the order their tiers rank them. Each row is
     # issued once as an exact search and, when fuzzy search is on, once more

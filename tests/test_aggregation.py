@@ -1,4 +1,5 @@
 import pytest
+
 from src.aggregation import (
     abbrev_firstname_match,
     aggregate_names,
@@ -36,7 +37,7 @@ def test_create_new_aggregated_unit_copilot():
             "lastnames": ["Doe"],
             "firstnames": "John",
             "abbr_firstnames": "J.",
-            "address": ["123 Main St"],
+            "address": ["Mr."],
             "titles": ["Dr."],
             "occupations": ["Engineer"],
             "others": ["AdditionalInfo"],
@@ -54,7 +55,7 @@ def test_create_new_aggregated_unit_copilot():
     assert result["lastname"] == ["Doe"]
     assert result["firstname"] == {("John",)}
     assert result["abbr_firstname"] == {("J.",)}
-    assert result["address"] == {("123 Main St",)}
+    assert result["address"] == {("Mr.",)}
     assert result["titles"] == {("Dr.",)}
     assert result["profession"] == {("Engineer",)}
     assert result["other"] == {("AdditionalInfo",)}
@@ -81,7 +82,7 @@ def test_merge_to_existing_aggregated_unit_copilot():
             "abbr_firstnames": "J.",
             "titles": ["Prof."],
             "others": ["AdditionalInfo"],
-            "address": ["456 Avenue"],
+            "address": ["Ms."],
             "occupations": ["Scientist"],
         },
         "pageNo": 2,
@@ -98,7 +99,7 @@ def test_merge_to_existing_aggregated_unit_copilot():
     assert ("J.",) in match["abbr_firstname"]
     assert ("Prof.",) in match["titles"]
     assert ("AdditionalInfo",) in match["other"]
-    assert ("456 Avenue",) in match["address"]
+    assert ("Ms.",) in match["address"]
     assert ("Scientist",) in match["profession"]
     assert (2, "Page2", "pid2") in match["references"]
     assert match["references"][(2, "Page2", "pid2")] == [(5, "pos2", "article2")]
@@ -527,7 +528,7 @@ def test_aggregate_and_save_data():
                         "lastnames": ["Doe"],
                         "firstnames": ["John"],
                         "abbr_firstnames": ["J."],
-                        "address": ["123 Main St"],
+                        "address": ["Mr."],
                         "titles": ["Dr."],
                         "occupations": ["Engineer"],
                         "others": ["AdditionalInfo"],
@@ -572,7 +573,7 @@ def test_aggregate_and_save_data():
     assert aggregated_unit["lastname"] == "Doe"
     assert aggregated_unit["firstname"] == ["John"]
     assert aggregated_unit["abbr_firstname"] == ["J."]
-    assert aggregated_unit["address"] == ["123 Main St"]
+    assert aggregated_unit["address"] == ["Mr."]
     assert set(aggregated_unit["titles"]) == {"Dr."}
     assert aggregated_unit["profession"] == ["Engineer"]
     assert set(aggregated_unit["other"]) == {"AdditionalInfo"}

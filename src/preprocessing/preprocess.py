@@ -16,6 +16,7 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import orjson
+
 from utility import split_year
 from utility.settings import settings
 

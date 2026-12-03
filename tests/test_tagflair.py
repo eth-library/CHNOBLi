@@ -6,6 +6,7 @@ import pytest
 from flair.data import Label
 from flair.models import MultitaskModel
 from flair.nn import Classifier
+
 from src.tag_flair import (
     add_sentences,
     decide_tag_no_tag_lower_prio,

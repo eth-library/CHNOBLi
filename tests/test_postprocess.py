@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
 from lxml import etree
+
 from src.postprocess import (
     add_info_to_entity,
     add_info_to_place_entity,

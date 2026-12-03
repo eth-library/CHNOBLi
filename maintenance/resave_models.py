@@ -1,8 +1,9 @@
-import os
-import logging
 import argparse
+import logging
+import os
 import shutil
 import traceback
+
 import flair
 from flair.nn import Classifier
 

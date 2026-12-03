@@ -3,6 +3,7 @@ from collections import Counter
 from unittest.mock import mock_open, patch
 
 import pytest
+
 from utility.evaluation_utils import (
     Paths,
     Scores,

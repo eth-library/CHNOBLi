@@ -10,6 +10,7 @@ from datetime import datetime
 from multiprocessing import Pool
 
 from germalemma import GermaLemma
+
 from utility.settings import settings
 from utility.utils import save_data
 

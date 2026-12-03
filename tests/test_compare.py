@@ -2,6 +2,7 @@ import os
 import tempfile
 
 import pytest
+
 from utility.compare import (
     compare_gnd_info,
     compare_linking,
